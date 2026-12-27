@@ -1,5 +1,4 @@
-
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   TonConnectButton,
   useTonWallet,
@@ -14,11 +13,68 @@ function App() {
   const address = useTonAddress();
   const restored = useIsConnectionRestored();
 
+  const [balance, setBalance] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!address || !wallet) {
+      setBalance(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function fetchBalance() {
+      setLoading(true);
+      setError('');
+
+      try {
+        const response = await fetch(
+          `https://toncenter.com/api/v2/getAddressBalance?address=${encodeURIComponent(address)}`
+        );
+
+        if (!response.ok) {
+          throw new Error('Could not retrieve balance');
+        }
+
+        const data = await response.json();
+
+        if (!data.ok) {
+          throw new Error('TON API request failed');
+        }
+
+        if (!cancelled) {
+          setBalance(
+            (Number(data.result) / 1000000000).toFixed(4)
+          );
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchBalance();
+
+    const timer = setInterval(fetchBalance, 15000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [address, wallet]);
+
   if (!restored) {
     return (
       <div className="app">
         <h2>MyCrypto</h2>
-        <p>Restoring your wallet connection...</p>
+        <p>Restoring wallet connection...</p>
       </div>
     );
   }
@@ -31,13 +87,18 @@ function App() {
       </header>
 
       <section className="balance">
-        <p>Wallet Status</p>
-        <h2>{wallet ? 'Connected' : 'Not Connected'}</h2>
+        <p>Total TON Balance</p>
+        <h1>
+          {loading && balance === null
+            ? 'Loading...'
+            : balance !== null
+            ? `${balance} TON`
+            : '0.0000 TON'}
+        </h1>
         <small>
-          {wallet
-            ? 'Your wallet connection is active'
-            : 'Connect your TON wallet'}
+          {wallet ? 'TON Mainnet' : 'Connect your wallet'}
         </small>
+        {error && <p>{error}</p>}
       </section>
 
       <div className="wallet-connect">
@@ -54,7 +115,7 @@ function App() {
 
           <div className="coin">
             <span>Network</span>
-            <b>{wallet.account.chain}</b>
+            <b>TON Mainnet</b>
           </div>
         </>
       )}
@@ -63,7 +124,7 @@ function App() {
 
       <div className="coin">
         <span>💎 Toncoin</span>
-        <b>TON</b>
+        <b>{balance !== null ? `${balance} TON` : 'TON'}</b>
       </div>
 
       <div className="coin">
@@ -77,4 +138,3 @@ function App() {
 }
 
 export default App;
-
