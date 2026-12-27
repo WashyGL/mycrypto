@@ -6,7 +6,7 @@ import {
   useTonAddress,
   useIsConnectionRestored
 } from '@tonconnect/ui-react';
-
+import { QRCodeSVG } from 'qrcode.react';
 import './App.css';
 
 const USDT_MASTER =
@@ -21,6 +21,7 @@ function App() {
   const [usdt, setUsdt] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!wallet || !address) {
@@ -36,33 +37,26 @@ function App() {
       setError('');
 
       try {
-        const tonResponse = await fetch(
-          `https://toncenter.com/api/v2/getAddressBalance?address=${encodeURIComponent(address)}`
+        const tonUrl = new URL(
+          'https://toncenter.com/api/v2/getAddressBalance'
         );
+        tonUrl.searchParams.set('address', address);
 
-        if (!tonResponse.ok) {
-          throw new Error('TON balance request failed');
-        }
+        const tonResponse = await fetch(tonUrl);
+        if (!tonResponse.ok) throw new Error('TON balance unavailable');
 
         const tonData = await tonResponse.json();
-
-        if (!tonData.ok) {
-          throw new Error('Could not read TON balance');
-        }
+        if (!tonData.ok) throw new Error('TON balance unavailable');
 
         const usdtUrl = new URL(
           'https://toncenter.com/api/v3/jetton/wallets'
         );
-
         usdtUrl.searchParams.set('owner_address', address);
         usdtUrl.searchParams.set('jetton_address', USDT_MASTER);
         usdtUrl.searchParams.set('limit', '10');
 
         const usdtResponse = await fetch(usdtUrl);
-
-        if (!usdtResponse.ok) {
-          throw new Error('USDT balance request failed');
-        }
+        if (!usdtResponse.ok) throw new Error('USDT balance unavailable');
 
         const usdtData = await usdtResponse.json();
 
@@ -71,29 +65,24 @@ function App() {
                   item.jetton === USDT_MASTER
         );
 
-        const usdtBalance = tokenWallet
-          ? Number(tokenWallet.balance) / 1000000
-          : 0;
-
         if (!cancelled) {
           setBalance(
             (Number(tonData.result) / 1000000000).toFixed(4)
           );
-          setUsdt(usdtBalance.toFixed(2));
+          setUsdt(
+            tokenWallet
+              ? (Number(tokenWallet.balance) / 1000000).toFixed(2)
+              : '0.00'
+          );
         }
       } catch (err) {
-        if (!cancelled) {
-          setError(err.message);
-        }
+        if (!cancelled) setError(err.message);
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (!cancelled) setLoading(false);
       }
     }
 
     fetchBalances();
-
     const timer = setInterval(fetchBalances, 30000);
 
     return () => {
@@ -102,13 +91,20 @@ function App() {
     };
   }, [address, wallet]);
 
+  async function copyAddress() {
+    if (!address) return;
+
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError('Could not copy address. Please copy it manually.');
+    }
+  }
+
   if (!restored) {
-    return (
-      <div className="app">
-        <h2>MyCrypto</h2>
-        <p>Restoring wallet connection...</p>
-      </div>
-    );
+    return <div className="app">Restoring wallet connection...</div>;
   }
 
   return (
@@ -120,13 +116,7 @@ function App() {
 
       <section className="balance">
         <p>Total TON Balance</p>
-        <h1>
-          {loading && balance === null
-            ? 'Loading...'
-            : balance !== null
-            ? `${balance} TON`
-            : '0.0000 TON'}
-        </h1>
+        <h1>{balance !== null ? `${balance} TON` : 'Loading...'}</h1>
         <small>TON Mainnet</small>
       </section>
 
@@ -146,6 +136,16 @@ function App() {
             <span>Network</span>
             <b>TON Mainnet</b>
           </div>
+
+          <section className="balance">
+            <h3>Receive Crypto</h3>
+            <p>Scan this QR code to receive TON or USDT</p>
+            <QRCodeSVG value={address} size={200} />
+            <p>{address}</p>
+            <button onClick={copyAddress}>
+              {copied ? 'Copied!' : 'Copy Wallet Address'}
+            </button>
+          </section>
         </>
       )}
 
@@ -158,9 +158,7 @@ function App() {
 
       <div className="coin">
         <span>💵 USDT</span>
-        <b>
-          {usdt !== null ? `${usdt} USDT` : 'Loading...'}
-        </b>
+        <b>{usdt !== null ? `${usdt} USDT` : 'Loading...'}</b>
       </div>
 
       {error && <p>{error}</p>}
