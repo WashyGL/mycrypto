@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import {
   TonConnectButton,
@@ -8,46 +9,77 @@ import {
 
 import './App.css';
 
+const USDT_MASTER =
+  'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs';
+
 function App() {
   const wallet = useTonWallet();
   const address = useTonAddress();
   const restored = useIsConnectionRestored();
 
   const [balance, setBalance] = useState(null);
+  const [usdt, setUsdt] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!address || !wallet) {
+    if (!wallet || !address) {
       setBalance(null);
+      setUsdt(null);
       return;
     }
 
     let cancelled = false;
 
-    async function fetchBalance() {
+    async function fetchBalances() {
       setLoading(true);
       setError('');
 
       try {
-        const response = await fetch(
+        const tonResponse = await fetch(
           `https://toncenter.com/api/v2/getAddressBalance?address=${encodeURIComponent(address)}`
         );
 
-        if (!response.ok) {
-          throw new Error('Could not retrieve balance');
+        if (!tonResponse.ok) {
+          throw new Error('TON balance request failed');
         }
 
-        const data = await response.json();
+        const tonData = await tonResponse.json();
 
-        if (!data.ok) {
-          throw new Error('TON API request failed');
+        if (!tonData.ok) {
+          throw new Error('Could not read TON balance');
         }
+
+        const usdtUrl = new URL(
+          'https://toncenter.com/api/v3/jetton/wallets'
+        );
+
+        usdtUrl.searchParams.set('owner_address', address);
+        usdtUrl.searchParams.set('jetton_address', USDT_MASTER);
+        usdtUrl.searchParams.set('limit', '10');
+
+        const usdtResponse = await fetch(usdtUrl);
+
+        if (!usdtResponse.ok) {
+          throw new Error('USDT balance request failed');
+        }
+
+        const usdtData = await usdtResponse.json();
+
+        const tokenWallet = usdtData.jetton_wallets?.find(
+          item => item.jetton?.address === USDT_MASTER ||
+                  item.jetton === USDT_MASTER
+        );
+
+        const usdtBalance = tokenWallet
+          ? Number(tokenWallet.balance) / 1000000
+          : 0;
 
         if (!cancelled) {
           setBalance(
-            (Number(data.result) / 1000000000).toFixed(4)
+            (Number(tonData.result) / 1000000000).toFixed(4)
           );
+          setUsdt(usdtBalance.toFixed(2));
         }
       } catch (err) {
         if (!cancelled) {
@@ -60,9 +92,9 @@ function App() {
       }
     }
 
-    fetchBalance();
+    fetchBalances();
 
-    const timer = setInterval(fetchBalance, 15000);
+    const timer = setInterval(fetchBalances, 30000);
 
     return () => {
       cancelled = true;
@@ -95,10 +127,7 @@ function App() {
             ? `${balance} TON`
             : '0.0000 TON'}
         </h1>
-        <small>
-          {wallet ? 'TON Mainnet' : 'Connect your wallet'}
-        </small>
-        {error && <p>{error}</p>}
+        <small>TON Mainnet</small>
       </section>
 
       <div className="wallet-connect">
@@ -124,13 +153,17 @@ function App() {
 
       <div className="coin">
         <span>💎 Toncoin</span>
-        <b>{balance !== null ? `${balance} TON` : 'TON'}</b>
+        <b>{balance !== null ? `${balance} TON` : 'Loading...'}</b>
       </div>
 
       <div className="coin">
-        <span>💵 Tether</span>
-        <b>TON Jetton</b>
+        <span>💵 USDT</span>
+        <b>
+          {usdt !== null ? `${usdt} USDT` : 'Loading...'}
+        </b>
       </div>
+
+      {error && <p>{error}</p>}
 
       <footer>MyCrypto Wallet</footer>
     </div>
@@ -138,3 +171,4 @@ function App() {
 }
 
 export default App;
+
