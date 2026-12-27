@@ -1,10 +1,12 @@
 
 import React, { useState, useEffect } from 'react';
+import { Address } from '@ton/core';
 import {
   TonConnectButton,
   useTonWallet,
   useTonAddress,
-  useIsConnectionRestored
+    useIsConnectionRestored,
+  useTonConnectUI
 } from '@tonconnect/ui-react';
 import { QRCodeSVG } from 'qrcode.react';
 import './App.css';
@@ -15,14 +17,17 @@ const USDT_MASTER =
 function App() {
   const wallet = useTonWallet();
   const address = useTonAddress();
-  const restored = useIsConnectionRestored();
+  const [tonConnectUI] = useTonConnectUI();
 
   const [balance, setBalance] = useState(null);
   const [usdt, setUsdt] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-
+const [recipient, setRecipient] = useState('');
+const [amount, setAmount] = useState('');
+const [sending, setSending] = useState(false);
+const [sendMessage, setSendMessage] = useState('');
   useEffect(() => {
     if (!wallet || !address) {
       setBalance(null);
@@ -102,7 +107,73 @@ function App() {
       setError('Could not copy address. Please copy it manually.');
     }
   }
+  async function sendTON(event) {
+    event.preventDefault();
+    setSendMessage('');
 
+    if (!wallet || !address) {
+      setSendMessage('Connect your wallet first.');
+      return;
+    }
+
+    if (wallet.account.chain !== '-239') {
+      setSendMessage('Please connect a TON Mainnet wallet.');
+      return;
+    }
+
+    let parsedRecipient;
+
+    try {
+      parsedRecipient = Address.parse(recipient.trim()).toString();
+    } catch {
+      setSendMessage('Enter a valid TON wallet address.');
+      return;
+    }
+
+    const amountText = amount.trim();
+
+    if (!/^\d+(\.\d{1,9})?$/.test(amountText)) {
+      setSendMessage('Enter a valid amount with up to 9 decimal places.');
+      return;
+    }
+
+    const [whole, fraction = ''] = amountText.split('.');
+    const nanoAmount = (
+      BigInt(whole) * 1000000000n +
+      BigInt(fraction.padEnd(9, '0'))
+    ).toString();
+
+    if (BigInt(nanoAmount) <= 0n) {
+      setSendMessage('Amount must be greater than zero.');
+      return;
+    }
+
+    if (!window.confirm(
+      `Send ${amountText} TON to ${parsedRecipient}? Check the address carefully.`
+    )) return;
+
+    setSending(true);
+
+    try {
+      await tonConnectUI.sendTransaction({
+        validUntil: Math.floor(Date.now() / 1000) + 300,
+        messages: [{
+          address: parsedRecipient,
+          amount: nanoAmount
+        }]
+      });
+
+      setSendMessage(
+        'Wallet accepted the request. Check your wallet or blockchain explorer for confirmation.'
+      );
+      setRecipient('');
+      setAmount('');
+    } catch (err) {
+      setSendMessage(err.message || 'Transaction was cancelled or failed.');
+    } finally {
+      setSending(false);
+    }
+  }
   if (!restored) {
     return <div className="app">Restoring wallet connection...</div>;
   }
@@ -145,6 +216,62 @@ function App() {
             <button onClick={copyAddress}>
               {copied ? 'Copied!' : 'Copy Wallet Address'}
             </button>
+          </section>
+          <section className="balance">
+            <h3>Send TON</h3>
+
+            <form onSubmit={sendTON}>
+              <input
+                type="text"
+                value={recipient}
+                onChange={e => setRecipient(e.target.value)}
+                placeholder="Recipient TON address"
+                required
+              />
+
+              <input
+                type="text"
+                inputMode="decimal"
+                value={amount}
+                onChange={e => setAmount(e.target.value)}
+                placeholder="Amount in TON (e.g. 0.1)"
+                required
+              />
+
+              <button type="submit" disabled={sending}>
+                {sending ? 'Waiting for wallet...' : 'Send TON'}
+              </button>
+            </form>
+
+            {sendMessage && <p>{sendMessage}</p>}
+          </section>
+          <section className="balance">
+            <h3>Send TON</h3>
+
+            <form onSubmit={sendTON}>
+              <input
+                type="text"
+                value={recipient}
+                onChange={e => setRecipient(e.target.value)}
+                placeholder="Recipient TON address"
+                required
+              />
+
+              <input
+                type="text"
+                inputMode="decimal"
+                value={amount}
+                onChange={e => setAmount(e.target.value)}
+                placeholder="Amount in TON (e.g. 0.1)"
+                required
+              />
+
+              <button type="submit" disabled={sending}>
+                {sending ? 'Waiting for wallet...' : 'Send TON'}
+              </button>
+            </form>
+
+            {sendMessage && <p>{sendMessage}</p>}
           </section>
         </>
       )}
