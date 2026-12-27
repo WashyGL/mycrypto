@@ -1,0 +1,80 @@
+body {
+  background: #10141d;
+  color: white;
+  font-family: Arial, sans-serif;
+  margin: 0;
+}
+
+.app {
+  padding: 25px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+header span {
+  color: #20c997;
+}
+
+.balance {
+  background: #202a3a;
+  padding: 25px;
+  border-radius: 18px;
+  margin: 25px 0;
+}
+
+.balance p {
+  color: #aab4c5;
+}
+
+.balance h1 {
+  font-size: 36px;
+}
+
+.balance small {
+  color: #20c997;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+button {
+  background: #2678f3;
+  color: white;
+  border: none;
+  padding: 15px 5px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.wallet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 15px 0 25px;
+}
+
+.wallet-actions button {
+  padding: 18px;
+  font-size: 16px;
+}
+
+.coin {
+  display: flex;
+  justify-content: space-between;
+  background: #202a3a;
+  padding: 20px;
+  margin: 12px 0;
+  border-radius: 12px;
+}
+
+footer {
+  text-align: center;
+  margin-top: 35px;
+}
