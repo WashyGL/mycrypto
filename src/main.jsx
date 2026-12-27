@@ -5,8 +5,7 @@ import App from './App.jsx';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <TonConnectUIProvider manifestUrl="https://YOUR-DOMAIN.com/tonconnect-manifest.json">
-      <App />
+    <TonConnectUIProvider manifestUrl="https://mycrypto-coral.vercel.app/tonconnect-manifest.json">
     </TonConnectUIProvider>
   </React.StrictMode>
 );
